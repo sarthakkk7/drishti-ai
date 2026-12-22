@@ -3,18 +3,17 @@ import streamlit as st
 
 from dotenv import load_dotenv
 from google import genai
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List
 
 
 # Define the evaluation structure
 class ApplicantEvaluation(BaseModel):
     name: str
-    photography_interest: int
-    creativity: int
-    motivation: int
-    teamwork: int
-    total_score: int
+    photography_interest: int = Field(ge=0, le=25)
+    creativity: int = Field(ge=0, le=25)
+    motivation: int = Field(ge=0, le=25)
+    teamwork: int = Field(ge=0, le=25)
     strengths: List[str]
     improvements: List[str]
     recommendation: str
@@ -114,6 +113,12 @@ try:
     evaluation = ApplicantEvaluation.model_validate_json(
         response.output_text
     )
+    total_score = (
+    evaluation.photography_interest
+    + evaluation.creativity
+    + evaluation.motivation
+    + evaluation.teamwork
+)
 
     st.success("Applicant evaluation completed!")
 
@@ -128,7 +133,7 @@ try:
     col3.metric("Motivation", f"{evaluation.motivation}/25")
     col4.metric("Teamwork", f"{evaluation.teamwork}/25")
 
-    st.metric("Total Score", f"{evaluation.total_score}/100")
+    st.metric("Total Score", f"{total_score}/100")
 
     st.subheader("💪 Strengths")
     for strength in evaluation.strengths:
