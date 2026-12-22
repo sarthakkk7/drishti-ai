@@ -99,22 +99,47 @@ if st.button("Evaluate Applicant", type="primary"):
 
         st.info("Evaluating applicant using Gemini AI...")
 
-        try:
-            response = client.interactions.create(
-                model="gemini-3.8-flash",
-                input=prompt,
-                response_format={
-                    "type": "text",
-                    "mime_type": "application/json",
-                    "schema": ApplicantEvaluation.model_json_schema()
-                }
-            )
+     
+try:
+    response = client.interactions.create(
+        model="gemini-3.8-flash",
+        input=prompt,
+        response_format={
+            "type": "text",
+            "mime_type": "application/json",
+            "schema": ApplicantEvaluation.model_json_schema()
+        }
+    )
 
-            evaluation = ApplicantEvaluation.model_validate_json(
-                response.output_text
-            )
+    evaluation = ApplicantEvaluation.model_validate_json(
+        response.output_text
+    )
 
-            st.success("Applicant evaluation completed!")
+    st.success("Applicant evaluation completed!")
 
-        except Exception as e:
-            st.error(f"Evaluation failed: {e}")
+    st.subheader("📊 Applicant Evaluation Results")
+
+    st.write("Applicant Name:", evaluation.name)
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric("Photography Interest", f"{evaluation.photography_interest}/25")
+    col2.metric("Creativity", f"{evaluation.creativity}/25")
+    col3.metric("Motivation", f"{evaluation.motivation}/25")
+    col4.metric("Teamwork", f"{evaluation.teamwork}/25")
+
+    st.metric("Total Score", f"{evaluation.total_score}/100")
+
+    st.subheader("💪 Strengths")
+    for strength in evaluation.strengths:
+        st.write("✅", strength)
+
+    st.subheader("📈 Areas for Improvement")
+    for improvement in evaluation.improvements:
+        st.write("•", improvement)
+
+    st.subheader("🤖 AI Recommendation")
+    st.info(evaluation.recommendation)
+
+except Exception as e:
+    st.error(f"Evaluation failed: {e}")
