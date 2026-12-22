@@ -1,0 +1,120 @@
+import os
+import streamlit as st
+
+from dotenv import load_dotenv
+from google import genai
+from pydantic import BaseModel
+from typing import List
+
+
+# Define the evaluation structure
+class ApplicantEvaluation(BaseModel):
+    name: str
+    photography_interest: int
+    creativity: int
+    motivation: int
+    teamwork: int
+    total_score: int
+    strengths: List[str]
+    improvements: List[str]
+    recommendation: str
+
+
+# Connect to Gemini
+load_dotenv()
+
+api_key = os.getenv("GEMINI_API_KEY")
+
+if not api_key:
+    st.error("Gemini API key not found. Check your .env file.")
+    st.stop()
+
+client = genai.Client(api_key=api_key)
+
+# Applicant information section
+st.header("Applicant Information")
+
+name = st.text_input("Applicant Name")
+
+experience = st.text_input(
+    "Photography Experience",
+    placeholder="Example: 1 year"
+)
+
+camera = st.text_input(
+    "Camera Used",
+    placeholder="Example: Smartphone / DSLR"
+)
+
+skills = st.text_area(
+    "Photography Skills",
+    placeholder="Describe your photography and editing skills..."
+)
+
+motivation = st.text_area(
+    "Why do you want to join Drishti?"
+)
+
+teamwork = st.text_area(
+    "Describe your teamwork experience"
+)
+
+st.divider()
+
+st.write("Fill in the applicant details above.")
+
+st.divider()
+
+
+if st.button("Evaluate Applicant", type="primary"):
+
+    if not name or not experience or not motivation:
+        st.warning("Please fill in the required applicant details.")
+
+    else:
+        prompt = f"""
+        You are an evaluator for Drishti Photography Club.
+
+        Evaluate this applicant fairly.
+
+        Name: {name}
+        Photography Experience: {experience}
+        Camera: {camera}
+        Skills: {skills}
+        Motivation: {motivation}
+        Teamwork: {teamwork}
+
+        Give scores out of 25 for:
+        1. Photography interest
+        2. Creativity
+        3. Motivation
+        4. Teamwork
+
+        Calculate the total score out of 100.
+        Give three strengths and two improvements.
+        Provide a final recommendation.
+
+        Do not automatically reject any applicant.
+        """
+
+        st.info("Evaluating applicant using Gemini AI...")
+
+        try:
+            response = client.interactions.create(
+                model="gemini-3.8-flash",
+                input=prompt,
+                response_format={
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": ApplicantEvaluation.model_json_schema()
+                }
+            )
+
+            evaluation = ApplicantEvaluation.model_validate_json(
+                response.output_text
+            )
+
+            st.success("Applicant evaluation completed!")
+
+        except Exception as e:
+            st.error(f"Evaluation failed: {e}")
