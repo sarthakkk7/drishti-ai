@@ -1,4 +1,11 @@
 .venv/
 .env
+.streamlit/secrets.toml
 __pycache__/
 *.pyc
+
+# Applicant data must never reach GitHub
+*.db
+*.db-*
+data/
+backups/
