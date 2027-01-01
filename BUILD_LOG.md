@@ -20,3 +20,14 @@ One `app.py` with a Streamlit form, Gemini text evaluation, Pydantic validation,
 - Removed unused `score.py`.
 - No change in behaviour intended.
 - Interview point: each file has one job, so parts can be changed and tested separately.
+
+## Phase 2: database (31 Dec 2026)
+- `database/migrate.py` adds columns and tables, after a backup. Old rows are kept.
+- The application is saved before the AI call; the full evaluation is stored.
+- Repeated clicks reuse one submission ID.
+- Interview point: a migration changes a database without losing data.
+
+## Phase 3: login (31 Dec 2026)
+- `services/auth.py` (salted scrypt hashes), `create_user.py`, login page, basic admin page.
+- Applicants see only a confirmation.
+- Interview point: passwords are hashed, never stored as text.

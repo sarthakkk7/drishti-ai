@@ -1,9 +1,16 @@
-"""The Version 1 screen: photo screening, form and results."""
+"""The public application page."""
+import logging
+import uuid
+
 import streamlit as st
 
-from database.db import save_applicant
+from database.db import (is_evaluated, save_application, save_evaluation,
+                         save_failed_evaluation)
 from services.ai_evaluator import evaluate_applicant
 from services.image_processor import extract_photo_metadata
+
+
+logger = logging.getLogger(__name__)
 
 
 def show_applicant_page(client):
@@ -88,9 +95,11 @@ def show_applicant_page(client):
                     "This does not prove that the photograph is borrowed."
                 )
 
-        except Exception as e:
+        except Exception:
 
-            st.error(f"Could not read photo metadata: {e}")
+            logger.exception("Could not read photo metadata")
+
+            st.error("Could not read this photo's metadata.")
 
 
     st.divider()
@@ -140,7 +149,7 @@ def show_applicant_page(client):
 
 
 
-    if st.button("Evaluate Applicant", type="primary"):
+    if st.button("Submit Application", type="primary"):
 
         # Validate required fields
         missing_fields = []
@@ -163,75 +172,32 @@ def show_applicant_page(client):
 
         else:
 
-            try:
+            submit_application(client, (
+                name, experience, camera, skills, motivation, teamwork
+            ))
 
-                with st.spinner("Evaluating applicant using Gemini AI..."):
 
-                    evaluation, total_score = evaluate_applicant(
-                        client, name, experience, camera, skills,
-                        motivation, teamwork
-                    )
+def submit_application(client, fields):
+    # The same answers clicked twice keep the same ID, so only one row.
+    if st.session_state.get("last_fields") != fields:
+        st.session_state["last_fields"] = fields
+        st.session_state["submission_id"] = str(uuid.uuid4())
 
-                    # Save applicant details to SQLite
-                    save_applicant(
-                        name,
-                        experience,
-                        camera,
-                        skills,
-                        motivation,
-                        teamwork,
-                        total_score,
-                        evaluation.recommendation
-                    )
+    try:
+        applicant_id = save_application(
+            st.session_state["submission_id"], *fields)
+    except Exception:
+        logger.exception("Could not save the application")
+        st.error("Your application could not be saved. Please try again.")
+        return
 
-                # Display success messages
-                st.success("Applicant details saved to database!")
+    if not is_evaluated(applicant_id):
+        try:
+            with st.spinner("Submitting your application..."):
+                evaluation, total_score = evaluate_applicant(client, *fields)
+                save_evaluation(applicant_id, evaluation, total_score)
+        except Exception as error:
+            logger.exception("Evaluation failed")
+            save_failed_evaluation(applicant_id, type(error).__name__)
 
-                st.success("Applicant evaluation completed!")
-
-                # Display evaluation results
-                st.subheader("📊 Applicant Evaluation Results")
-
-                st.write("Applicant Name:", evaluation.name)
-
-                col1, col2, col3, col4 = st.columns(4)
-
-                col1.metric(
-                    "Photography Interest",
-                    f"{evaluation.photography_interest}/25"
-                )
-
-                col2.metric(
-                    "Creativity",
-                    f"{evaluation.creativity}/25"
-                )
-
-                col3.metric(
-                    "Motivation",
-                    f"{evaluation.motivation}/25"
-                )
-
-                col4.metric(
-                    "Teamwork",
-                    f"{evaluation.teamwork}/25"
-                )
-
-                st.metric("Total Score", f"{total_score}/100")
-
-                st.subheader("💪 Strengths")
-
-                for strength in evaluation.strengths:
-                    st.write("✅", strength)
-
-                st.subheader("📈 Areas for Improvement")
-
-                for improvement in evaluation.improvements:
-                    st.write("•", improvement)
-
-                st.subheader("🤖 AI Recommendation")
-
-                st.info(evaluation.recommendation)
-
-            except Exception as e:
-
-                st.error(f"Evaluation failed: {e}")
+    st.success("Your application has been received. Thank you!")
